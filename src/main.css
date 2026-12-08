@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+
+@theme {
+   --font-sans: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+   --font-display: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+   --color-sand-50: #fbf6ec;
+   --color-sand-100: #f4e7cf;
+   --color-sand-200: #ead5ad;
+   --color-sand-300: #dcbc84;
+   --color-sand-700: #7a5a30;
+   --color-sand-900: #3b2a14;
+   --color-clay-500: #c2552d;
+   --color-clay-600: #9a3f1f;
+   --color-nile-500: #2f7f74;
+   --color-nile-600: #22645b;
+   --animate-shake: shake 0.45s ease-in-out;
+   --animate-pop: pop 0.35s ease-out;
+
+   @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+   }
+
+   @keyframes pop {
+      0% { transform: scale(0.96); }
+      50% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+   }
+}
+
+html {
+   background: var(--color-sand-100);
+   color: var(--color-sand-900);
+   -webkit-tap-highlight-color: transparent;
+}
