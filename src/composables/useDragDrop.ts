@@ -6,14 +6,19 @@ import { ref } from 'vue'
 const THRESHOLD = 6
 
 /**
+ * How far above a finger the dragged tile floats, so the finger does not hide it.
+ */
+const TOUCH_LIFT = 56
+
+/**
  * Pointer-based drag and drop that works with mouse and touch alike.
  * Drop targets are elements carrying `data-drop`: a cell index, or `pool`.
  */
 export function useDragDrop(onDrop: (tileId: string, target: DropTarget) => void) {
    /**
-    * Tile being dragged, with the pointer position for the floating copy.
+    * Tile being dragged, with where its floating copy sits; drops land under the copy.
     */
-   const dragging = ref<{ tileId: string, text: string, x: number, y: number }>()
+   const dragging = ref<{ tileId: string, text: string, x: number, y: number, touch: boolean }>()
 
    /**
     * Drop target currently under the pointer.
@@ -23,7 +28,7 @@ export function useDragDrop(onDrop: (tileId: string, target: DropTarget) => void
    /**
     * Press that may become a drag once the pointer moves far enough.
     */
-   let pending: { tileId: string, text: string, x: number, y: number } | undefined
+   let pending: { tileId: string, text: string, x: number, y: number, touch: boolean } | undefined
 
    /**
     * Set right after a drop so the click that follows the release is ignored.
@@ -36,7 +41,7 @@ export function useDragDrop(onDrop: (tileId: string, target: DropTarget) => void
    function start(event: PointerEvent, tileId: string, text: string) {
       if (event.button !== 0)
          return
-      pending = { tileId, text, x: event.clientX, y: event.clientY }
+      pending = { tileId, text, x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse' }
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', end)
       window.addEventListener('pointercancel', stop)
@@ -51,8 +56,8 @@ export function useDragDrop(onDrop: (tileId: string, target: DropTarget) => void
       if (!dragging.value && Math.hypot(event.clientX - pending.x, event.clientY - pending.y) < THRESHOLD)
          return
       event.preventDefault()
-      dragging.value = { tileId: pending.tileId, text: pending.text, x: event.clientX, y: event.clientY }
-      hovered.value = targetAt(event.clientX, event.clientY)
+      dragging.value = { ...pending, x: event.clientX, y: event.clientY - (pending.touch ? TOUCH_LIFT : 0) }
+      hovered.value = targetAt(dragging.value.x, dragging.value.y)
    }
 
    /**
@@ -60,7 +65,7 @@ export function useDragDrop(onDrop: (tileId: string, target: DropTarget) => void
     */
    function end(event: PointerEvent) {
       if (dragging.value) {
-         const target = targetAt(event.clientX, event.clientY)
+         const target = targetAt(event.clientX, event.clientY - (dragging.value.touch ? TOUCH_LIFT : 0))
          if (target !== undefined)
             onDrop(dragging.value.tileId, target)
          justDropped = true
