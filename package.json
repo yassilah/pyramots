@@ -8,6 +8,7 @@
       "build": "vue-tsc --noEmit && vite build",
       "preview": "vite preview",
       "typecheck": "vue-tsc --noEmit",
+      "lexicon": "node scripts/build-lexicon.ts",
       "test:unit": "vitest run"
    },
    "dependencies": {

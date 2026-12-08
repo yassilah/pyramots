@@ -1,74 +1,98 @@
 import { describe, expect, it } from 'vitest'
-import { createState, isComplete, placeTile, removeTile, revealHint, shareText } from './game'
-import { PUZZLES, syllables } from './puzzles'
+import { cellCount, cellText, clearAll, clearCell, correctCells, createState, FLOORS, generate, isSolved, isWord, links, mirror, moveTile, placeTile, revealHint } from './game'
 
 /**
- * Puzzle used by the logic tests.
+ * Plays the generated solution tile by tile.
  */
-const puzzle = PUZZLES[0]!
-
-/**
- * Places the tiles spelling a row, in order.
- */
-function spell(state: ReturnType<typeof createState>, row: number) {
-   return syllables(puzzle.rows[row]!.word).map((_, index) => placeTile(state, puzzle, `${row}-${index}`))
+function playSolution(state: ReturnType<typeof createState>) {
+   state.solution.forEach((text, cell) => {
+      state.selected = cell
+      placeTile(state, state.tiles.find(tile => tile.text === text)!.id)
+   })
 }
 
-describe('puzzles', () => {
-   it.each(PUZZLES.map((entry, index) => [index + 1, entry] as const))('n°%i forms a 2-to-5 syllable pyramid', (_, entry) => {
-      expect(entry.rows.map(row => syllables(row.word).length)).toEqual([2, 3, 4, 5])
-      for (const row of entry.rows) {
-         expect(row.word).toMatch(/^[A-ZÀ-ÜŒ]+(-[A-ZÀ-ÜŒ]+)+$/)
-         expect(row.clue.toUpperCase()).not.toContain(row.word.replaceAll('-', ''))
+describe('generate', () => {
+   it.each(FLOORS)('builds %i-floor pyramids of distinct syllables whose links all spell words', (floors) => {
+      for (const level of [1, 2, 3, 50, 999]) {
+         const cells = generate(floors, level)
+         expect(cells).toHaveLength(cellCount(floors))
+         expect(new Set(cells).size).toBe(cells.length)
+         for (const link of links(floors))
+            expect(isWord(cells[link.top]!, cells[link.bottom]!)).toBe(true)
       }
+   })
+
+   it('gives everyone the same pyramid for a level', () => {
+      expect(generate(4, 12)).toEqual(generate(4, 12))
+      expect(generate(4, 12)).not.toEqual(generate(4, 13))
    })
 })
 
 describe('game', () => {
-   it('solves rows and moves to the next unsolved one', () => {
-      const state = createState(puzzle, 1)
-      expect(spell(state, 0)).toEqual(['placed', 'solved'])
-      expect(state.activeRow).toBe(1)
-      for (const row of [1, 2, 3])
-         spell(state, row)
-      expect(isComplete(state)).toBe(true)
-      expect(shareText(state, puzzle, 1)).toContain('Sans faute !')
+   it('is solved once every link spells a word', () => {
+      const state = createState(3, 1)
+      playSolution(state)
+      expect(isSolved(state)).toBe(true)
+      clearCell(state, 0)
+      expect(isSolved(state)).toBe(false)
    })
 
-   it('counts a mistake when a full row is wrong', () => {
-      const state = createState(puzzle, 1)
-      placeTile(state, puzzle, '0-1')
-      expect(placeTile(state, puzzle, '0-0')).toBe('wrong')
-      expect(state.mistakes[0]).toBe(1)
-      expect(state.solved[0]).toBe(false)
+   it('accepts any arrangement whose links are words, not only the generated one', () => {
+      const state = createState(4, 7)
+      const mirrored = mirror(state.solution, 4)
+      expect(mirrored).not.toEqual(state.solution)
+      mirrored.forEach((text, cell) => {
+         state.selected = cell
+         placeTile(state, state.tiles.find(tile => tile.text === text)!.id)
+      })
+      expect(isSolved(state)).toBe(true)
    })
 
-   it('accepts tiles from another row when the letters match', () => {
-      const state = createState(PUZZLES[11]!, 1)
-      placeTile(state, PUZZLES[11]!, '3-0')
-      placeTile(state, PUZZLES[11]!, '0-1')
-      state.activeRow = 1
-      expect(placeTile(state, PUZZLES[11]!, '1-0')).toBe('placed')
+   it('marks syllables in their solution spot, following the mirror once the player builds it', () => {
+      const state = createState(4, 7)
+      const tileFor = (text: string) => state.tiles.find(tile => tile.text === text)!.id
+      moveTile(state, tileFor(state.solution[1]!), 1)
+      moveTile(state, tileFor(state.solution[4]!), 3)
+      expect(correctCells(state).slice(0, 4)).toEqual([false, true, false, false])
+      const mirrored = mirror(state.solution, 4)
+      clearAll(state)
+      moveTile(state, tileFor(mirrored[1]!), 1)
+      moveTile(state, tileFor(mirrored[3]!), 3)
+      expect(correctCells(state).slice(0, 4)).toEqual([false, true, false, true])
+      revealHint(state)
+      expect(cellText(state, 0)).toBe(mirrored[0])
    })
 
-   it('lets a placed tile go back to the pool', () => {
-      const state = createState(puzzle, 1)
-      placeTile(state, puzzle, '0-0')
-      removeTile(state, 0, 0)
-      expect(state.rows[0]).toEqual([])
+   it('fills the selected cell then moves to the next empty one', () => {
+      const state = createState(3, 1)
+      placeTile(state, state.order[0]!)
+      expect(state.cells[0]).toBe(state.order[0])
+      expect(state.selected).toBe(1)
+      placeTile(state, state.order[0]!)
+      expect(state.cells[1]).toBe('')
    })
 
-   it('hints by keeping the right prefix and adding the next syllable', () => {
-      const state = createState(puzzle, 1)
-      state.activeRow = 3
-      placeTile(state, puzzle, '3-0')
-      placeTile(state, puzzle, '2-0')
-      revealHint(state, puzzle)
-      expect(state.rows[3]!.map(id => state.tiles.find(tile => tile.id === id)!.text)).toEqual(['A', 'GRI'])
-      expect(state.hinted[3]).toBe(true)
+   it('drops a dragged tile on a cell, swapping with the tile already there', () => {
+      const state = createState(3, 1)
+      const [first, second, third] = state.order
+      moveTile(state, first!, 2)
+      moveTile(state, second!, 4)
+      moveTile(state, first!, 4)
+      expect(state.cells[4]).toBe(first)
+      expect(state.cells[2]).toBe(second)
+      moveTile(state, third!, 4)
+      expect(state.cells[4]).toBe(third)
+      expect(state.cells.includes(first!)).toBe(false)
    })
 
-   it('shuffles the same way for the same seed', () => {
-      expect(createState(puzzle, 7).order).toEqual(createState(puzzle, 7).order)
+   it('hints with the generated syllable, moving it from a wrong cell', () => {
+      const state = createState(3, 1)
+      const topTile = state.tiles.find(tile => tile.text === state.solution[0])!
+      state.selected = 4
+      placeTile(state, topTile.id)
+      revealHint(state)
+      expect(state.cells[0]).toBe(topTile.id)
+      expect(state.cells[4]).toBe('')
+      expect(state.hints).toBe(1)
    })
 })

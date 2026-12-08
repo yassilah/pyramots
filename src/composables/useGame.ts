@@ -1,102 +1,118 @@
-import type { Ref } from 'vue'
 import type { GameState } from '../game'
+import type { DropTarget } from './useDragDrop'
 import { computed, ref, watch } from 'vue'
-import { clearRow, createState, isComplete, placeTile, removeTile, revealHint, selectRow, shareText, shuffle, usedIds } from '../game'
-import { PUZZLES } from '../puzzles'
+import { clearAll, clearCell, correctCells, createState, isLinked, isSolved, links, moveTile, placeTile, revealHint, shareText, shuffle, spelledWords } from '../game'
 
 /**
- * Reactive game for the puzzle at `index`, saved in localStorage per puzzle.
+ * Storage key of the chosen pyramid size.
  */
-export function useGame(index: Ref<number>) {
+const FLOORS_KEY = 'pyramots:v2:floors'
+
+/**
+ * Game for the chosen pyramid size, each size keeping its own level and progress in localStorage.
+ */
+export function useGame() {
    /**
-    * Puzzle being played.
+    * Pyramid size picked in the selector.
     */
-   const puzzle = computed(() => {
-      return PUZZLES[index.value]!
-   })
+   const floors = ref(Number(localStorage.getItem(FLOORS_KEY) ?? 4))
 
    /**
-    * Progress on the current puzzle.
+    * Progress on the current level.
     */
-   const state = ref<GameState>(load(index.value))
+   const state = ref<GameState>(load(floors.value))
 
    /**
-    * Row that is shaking after a wrong answer.
-    */
-   const shakingRow = ref<number>()
-
-   /**
-    * Row that just got solved, for the pop animation.
-    */
-   const poppedRow = ref<number>()
-
-   /**
-    * Tiles still available, in pool order.
+    * Pool tiles in display order, flagged when already placed.
     */
    const pool = computed(() => {
-      const used = usedIds(state.value)
-      return state.value.order.map(id => ({ tile: tileById(id), used: used.has(id) }))
+      return state.value.order.map((id) => {
+         return { tile: state.value.tiles.find(tile => tile.id === id)!, used: state.value.cells.includes(id) }
+      })
    })
 
    /**
-    * Whether the pyramid is finished.
+    * Links with whether they currently spell a word.
     */
-   const complete = computed(() => {
-      return isComplete(state.value)
+   const linkStates = computed(() => {
+      return links(state.value.floors).map(link => ({ ...link, linked: isLinked(state.value, link) }))
    })
 
    /**
-    * Text to share once the pyramid is finished.
+    * Cells whose syllable sits in its solution spot.
+    */
+   const correct = computed(() => {
+      return correctCells(state.value)
+   })
+
+   /**
+    * Whether the pyramid is complete and correct.
+    */
+   const solved = computed(() => {
+      return isSolved(state.value)
+   })
+
+   /**
+    * Words formed by the finished pyramid.
+    */
+   const words = computed(() => {
+      return spelledWords(state.value)
+   })
+
+   /**
+    * Result text to share.
     */
    const share = computed(() => {
-      return shareText(state.value, puzzle.value, index.value + 1)
+      return shareText(state.value)
    })
 
-   watch(index, (value) => {
+   watch(floors, (value) => {
+      localStorage.setItem(FLOORS_KEY, String(value))
       state.value = load(value)
-      shakingRow.value = undefined
    })
 
    watch(state, (value) => {
-      localStorage.setItem(storageKey(index.value), JSON.stringify(value))
+      localStorage.setItem(stateKey(value.floors), JSON.stringify(value))
    }, { deep: true })
 
    /**
-    * Tile record for an id.
+    * Places a pool tile in the selected cell.
     */
-   function tileById(id: string) {
-      return state.value.tiles.find(tile => tile.id === id)!
+   function place(tileId: string) {
+      if (!solved.value)
+         placeTile(state.value, tileId)
    }
 
    /**
-    * Plays a tile from the pool.
+    * Drops a dragged tile on a cell, or back in the pool.
     */
-   function place(id: string) {
-      if (shakingRow.value === undefined)
-         play(() => placeTile(state.value, puzzle.value, id))
+   function drop(tileId: string, target: DropTarget) {
+      if (solved.value)
+         return
+      if (target !== 'pool')
+         moveTile(state.value, tileId, target)
+      else if (state.value.cells.includes(tileId))
+         clearCell(state.value, state.value.cells.indexOf(tileId))
    }
 
    /**
-    * Sends a placed tile back to the pool.
+    * Selects a cell, sending its tile back to the pool when it holds one.
     */
-   function remove(row: number, position: number) {
-      if (shakingRow.value === undefined)
-         removeTile(state.value, row, position)
+   function tapCell(cell: number) {
+      if (solved.value)
+         return
+      if (state.value.cells[cell])
+         clearCell(state.value, cell)
+      else
+         state.value.selected = cell
    }
 
    /**
-    * Makes a row the target of the next tiles.
-    */
-   function select(row: number) {
-      selectRow(state.value, row)
-   }
-
-   /**
-    * Places the next correct syllable of the active row.
+    * Reveals one syllable of the generated solution.
     */
    function hint() {
-      if (shakingRow.value === undefined)
-         play(() => revealHint(state.value, puzzle.value))
+      if (!solved.value)
+         revealHint(state.value)
    }
 
    /**
@@ -107,57 +123,33 @@ export function useGame(index: Ref<number>) {
    }
 
    /**
-    * Empties the active row.
+    * Empties the pyramid.
     */
-   function clearActive() {
-      clearRow(state.value, state.value.activeRow)
+   function reset() {
+      clearAll(state.value)
    }
 
    /**
-    * Starts the puzzle over.
+    * Jumps to another level of the current size.
     */
-   function restart() {
-      state.value = createState(puzzle.value, index.value + 1)
+   function goToLevel(level: number) {
+      state.value = createState(floors.value, Math.max(1, level))
    }
 
-   /**
-    * Runs a move and animates the row it completed or got wrong.
-    */
-   function play(move: () => ReturnType<typeof placeTile>) {
-      const before = [...state.value.solved]
-      const result = move()
-      const row = state.value.activeRow
-      if (result === 'wrong') {
-         shakingRow.value = row
-         setTimeout(() => {
-            clearRow(state.value, row)
-            shakingRow.value = undefined
-         }, 550)
-      }
-      if (result === 'solved') {
-         poppedRow.value = state.value.solved.findIndex((solved, rowIndex) => solved && !before[rowIndex])
-         setTimeout(() => {
-            poppedRow.value = undefined
-         }, 400)
-      }
-   }
-
-   return { puzzle, state, pool, complete, share, shakingRow, poppedRow, place, remove, select, hint, reshuffle, clearActive, restart }
+   return { floors, state, pool, linkStates, correct, solved, words, share, place, drop, tapCell, hint, reshuffle, reset, goToLevel }
 }
 
 /**
- * Storage key of a puzzle's progress.
+ * Storage key of a size's current level.
  */
-function storageKey(index: number) {
-   return `pyramots:v1:${index}`
+function stateKey(floors: number) {
+   return `pyramots:v2:state:${floors}`
 }
 
 /**
- * Saved progress for a puzzle, or a fresh state.
+ * Saved progress for a size, or its first level.
  */
-function load(index: number) {
-   const saved = localStorage.getItem(storageKey(index))
-   if (saved)
-      return JSON.parse(saved)
-   return createState(PUZZLES[index]!, index + 1)
+function load(floors: number) {
+   const saved = localStorage.getItem(stateKey(floors))
+   return saved ? JSON.parse(saved) : createState(floors, 1)
 }
