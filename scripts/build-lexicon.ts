@@ -1,11 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 /**
- * Lexique 3.83 frequency above which a lemma counts as common.
- */
-const COMMON = 1
-
-/**
  * Lowest frequency a lemma needs to appear in a generated pyramid.
  */
 const RARE = 0.3
@@ -36,16 +31,14 @@ for (const line of lines) {
    }
 }
 
-const common = [...lemmas].filter(([, frequency]) => frequency >= COMMON).map(([split]) => split)
-const rare = [...lemmas].filter(([, frequency]) => frequency >= RARE && frequency < COMMON).map(([split]) => split)
-const syllables = new Set([...common, ...rare].flatMap(split => split.split('-')))
-const playable = new Set([...common, ...rare])
+const ranked = [...lemmas].filter(([, frequency]) => frequency >= RARE).sort((left, right) => right[1] - left[1]).map(([split]) => split)
+const syllables = new Set(ranked.flatMap(split => split.split('-')))
+const playable = new Set(ranked)
 const extra = [...forms].filter(split => !playable.has(split) && split.split('-').every(syllable => syllables.has(syllable)))
 
 writeFileSync(new URL('../src/lexicon.json', import.meta.url), `${JSON.stringify({
-   common: common.sort().join(' '),
-   rare: rare.sort().join(' '),
+   ranked: ranked.join(' '),
    extra: extra.sort().join(' '),
 })}\n`)
 
-console.log(`common ${common.length} · rare ${rare.length} · extra ${extra.length}`)
+console.log(`ranked ${ranked.length} · extra ${extra.length}`)

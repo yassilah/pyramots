@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { cellCount, cellText, clearAll, clearCell, correctCells, createState, FLOORS, generate, isSolved, isWord, links, mirror, moveTile, placeTile, revealHint } from './game'
+import { cellCount, cellText, clearAll, clearCell, correctCells, createState, FLOORS, generate, generateAsync, isSolved, isWord, links, mirror, moveTile, placeTile, revealHint, vocabularySize } from './game'
+
+/**
+ * New game for a level.
+ */
+function fresh(floors: number, level: number) {
+   return createState({ floors, level }, generate(floors, level))
+}
 
 /**
  * Plays the generated solution tile by tile.
@@ -22,6 +29,15 @@ describe('generate', () => {
       }
    })
 
+   it('builds the same pyramid in the background as in one go', async () => {
+      expect(await generateAsync(5, 3)).toEqual(generate(5, 3))
+   })
+
+   it('draws later levels from a wider vocabulary, up to the whole lexicon', () => {
+      expect(vocabularySize(4, 1)).toBeLessThan(vocabularySize(4, 30))
+      expect(vocabularySize(4, 10_000)).toBe(vocabularySize(5, 10_000))
+   })
+
    it('gives everyone the same pyramid for a level', () => {
       expect(generate(4, 12)).toEqual(generate(4, 12))
       expect(generate(4, 12)).not.toEqual(generate(4, 13))
@@ -30,7 +46,7 @@ describe('generate', () => {
 
 describe('game', () => {
    it('is solved once every link spells a word', () => {
-      const state = createState(3, 1)
+      const state = fresh(3, 1)
       playSolution(state)
       expect(isSolved(state)).toBe(true)
       clearCell(state, 0)
@@ -38,7 +54,7 @@ describe('game', () => {
    })
 
    it('accepts any arrangement whose links are words, not only the generated one', () => {
-      const state = createState(4, 7)
+      const state = fresh(4, 7)
       const mirrored = mirror(state.solution, 4)
       expect(mirrored).not.toEqual(state.solution)
       mirrored.forEach((text, cell) => {
@@ -49,7 +65,7 @@ describe('game', () => {
    })
 
    it('marks syllables in their solution spot, following the mirror once the player builds it', () => {
-      const state = createState(4, 7)
+      const state = fresh(4, 7)
       const tileFor = (text: string) => state.tiles.find(tile => tile.text === text)!.id
       moveTile(state, tileFor(state.solution[1]!), 1)
       moveTile(state, tileFor(state.solution[4]!), 3)
@@ -64,7 +80,7 @@ describe('game', () => {
    })
 
    it('fills the selected cell then moves to the next empty one', () => {
-      const state = createState(3, 1)
+      const state = fresh(3, 1)
       placeTile(state, state.order[0]!)
       expect(state.cells[0]).toBe(state.order[0])
       expect(state.selected).toBe(1)
@@ -73,7 +89,7 @@ describe('game', () => {
    })
 
    it('drops a dragged tile on a cell, swapping with the tile already there', () => {
-      const state = createState(3, 1)
+      const state = fresh(3, 1)
       const [first, second, third] = state.order
       moveTile(state, first!, 2)
       moveTile(state, second!, 4)
@@ -86,7 +102,7 @@ describe('game', () => {
    })
 
    it('hints with the generated syllable, moving it from a wrong cell', () => {
-      const state = createState(3, 1)
+      const state = fresh(3, 1)
       const topTile = state.tiles.find(tile => tile.text === state.solution[0])!
       state.selected = 4
       placeTile(state, topTile.id)

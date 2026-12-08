@@ -1,3 +1,4 @@
+import { dailyNumber, dailySeed } from './daily'
 import lexicon from './lexicon.json'
 
 /**
@@ -6,19 +7,29 @@ import lexicon from './lexicon.json'
 export const FLOORS = [3, 4, 5] as const
 
 /**
- * Common words, used to generate every pyramid.
+ * Words pyramids are built from, most frequent first.
  */
-const COMMON = lexicon.common.split(' ')
-
-/**
- * Rarer words, also used for the tallest pyramids where common ones run out.
- */
-const RARE = lexicon.rare.split(' ')
+const RANKED = lexicon.ranked.split(' ')
 
 /**
  * Every accepted word, as `top-bottom` syllable pairs.
  */
-const WORDS = new Set([...COMMON, ...RARE, ...lexicon.extra.split(' ')])
+const WORDS = new Set([...RANKED, ...lexicon.extra.split(' ')])
+
+/**
+ * Vocabulary per pyramid size: how many of the most frequent words level 1 draws from, and how many each level adds.
+ * Taller pyramids need more words to exist at all, so they start wider.
+ */
+const VOCABULARY: Record<number, { start: number, step: number }> = {
+   3: { start: 800, step: 30 },
+   4: { start: 2200, step: 40 },
+   5: { start: 5200, step: 40 },
+}
+
+/**
+ * Words added to the vocabulary after every two failed attempts.
+ */
+const WIDEN = 400
 
 /**
  * Most search steps spent on one attempt before reseeding.
@@ -26,9 +37,14 @@ const WORDS = new Set([...COMMON, ...RARE, ...lexicon.extra.split(' ')])
 const BUDGET = 50_000
 
 /**
- * Syllable graphs by vocabulary, built on first use.
+ * Search steps between two pauses when generating in the background.
  */
-const graphs = new Map<boolean, Map<string, string[]>>()
+const SLICE = 1_500
+
+/**
+ * Syllable graphs by vocabulary size, built on first use.
+ */
+const graphs = new Map<number, Map<string, string[]>>()
 
 /**
  * Whether two syllables, read top then bottom, spell an accepted word.
@@ -66,29 +82,69 @@ export function links(floors: number) {
 }
 
 /**
- * Deterministic pyramid for a size and level: one syllable per cell, every link a word.
+ * Number of most frequent words a level draws from; it grows with the level.
  */
-export function generate(floors: number, level: number) {
-   const graph = syllableGraph(floors >= 5)
-   for (let attempt = 0; ; attempt++) {
-      const solution = search(graph, floors, random(level * 7919 + floors * 104_729 + attempt))
-      if (solution)
-         return solution
+export function vocabularySize(floors: number, level: number) {
+   const { start, step } = VOCABULARY[floors]!
+   return Math.min(RANKED.length, start + (level - 1) * step)
+}
+
+/**
+ * Deterministic pyramid for a size and level, computed in one go.
+ */
+export function generate(floors: number, level: number, seed = defaultSeed(floors, level)) {
+   const steps = pyramid(floors, level, seed)
+   for (;;) {
+      const step = steps.next()
+      if (step.done)
+         return step.value
    }
 }
 
 /**
- * Fresh game for a size and level.
+ * Same pyramid as `generate`, pausing regularly so the page stays responsive.
  */
-export function createState(floors: number, level: number) {
-   const solution = generate(floors, level)
+export async function generateAsync(floors: number, level: number, seed = defaultSeed(floors, level)) {
+   const steps = pyramid(floors, level, seed)
+   for (;;) {
+      const step = steps.next()
+      if (step.done)
+         return step.value
+      await new Promise(resolve => setTimeout(resolve))
+   }
+}
+
+/**
+ * Pyramid of a puzzle, generated in the background; a daily puzzle has its own seed.
+ */
+export function generatePuzzle(puzzle: Puzzle) {
+   return generateAsync(puzzle.floors, puzzle.level, puzzleSeed(puzzle))
+}
+
+/**
+ * Generation seed of a puzzle.
+ */
+export function puzzleSeed(puzzle: Puzzle) {
+   return puzzle.day ? dailySeed(puzzle.day) : defaultSeed(puzzle.floors, puzzle.level)
+}
+
+/**
+ * Stable identity of a puzzle, for saved progress and stats.
+ */
+export function puzzleId(puzzle: Puzzle) {
+   return puzzle.day ? `jour:${puzzle.day}` : `${puzzle.floors}:${puzzle.level}`
+}
+
+/**
+ * Fresh game for a generated pyramid.
+ */
+export function createState(puzzle: Puzzle, solution: string[]) {
    const tiles = solution.map((text, index) => ({ id: String(index), text }))
    return {
-      floors,
-      level,
+      ...puzzle,
       solution,
       tiles,
-      order: shuffle(tiles.map(tile => tile.id), level * 31 + floors),
+      order: shuffle(tiles.map(tile => tile.id), puzzle.day ? dailySeed(puzzle.day) : puzzle.level * 31 + puzzle.floors),
       cells: solution.map(() => ''),
       selected: 0,
       hints: 0,
@@ -210,12 +266,13 @@ export function spelledWords(state: GameState) {
 /**
  * Spoiler-free result to paste in a chat.
  */
-export function shareText(state: GameState) {
+export function shareText(state: GameState, link: string) {
    const rows = Array.from({ length: state.floors }, (_, row) => {
       return `${' '.repeat(state.floors - row - 1)}${'🟩'.repeat(row + 1)}`
    })
    const hints = state.hints ? `${state.hints} indice${state.hints > 1 ? 's' : ''}` : 'sans indice'
-   return [`Pyramots · ${state.floors} paliers · niveau ${state.level}`, ...rows, `Réussi ${hints} !`].join('\n')
+   const title = state.day ? `Défi du jour n°${dailyNumber(state.day)}` : `${state.floors} paliers · niveau ${state.level}`
+   return [`Pyramots · ${title}`, ...rows, `Réussi ${hints} !`, link].join('\n')
 }
 
 /**
@@ -245,26 +302,47 @@ function random(seed: number) {
 }
 
 /**
- * Syllables that can follow each syllable, from common words and optionally rare ones.
+ * Seed of a regular level.
  */
-function syllableGraph(withRare: boolean) {
-   const cached = graphs.get(withRare)
+function defaultSeed(floors: number, level: number) {
+   return level * 7919 + floors * 104_729
+}
+
+/**
+ * Attempts, from one seed, until a pyramid fits; the vocabulary widens when attempts keep failing.
+ */
+function* pyramid(floors: number, level: number, seed: number): Generator<undefined, string[]> {
+   for (let attempt = 0; ; attempt++) {
+      const size = Math.min(RANKED.length, vocabularySize(floors, level) + WIDEN * Math.floor(attempt / 2))
+      const solution = yield* search(syllableGraph(size), floors, random(seed + attempt))
+      if (solution)
+         return solution
+   }
+}
+
+/**
+ * Syllables that can follow each syllable, among the `size` most frequent words.
+ */
+function syllableGraph(size: number) {
+   const cached = graphs.get(size)
    if (cached)
       return cached
    const graph = new Map<string, string[]>()
-   for (const split of withRare ? [...COMMON, ...RARE] : COMMON) {
+   for (const split of RANKED.slice(0, size)) {
       const dash = split.indexOf('-')
       const top = split.slice(0, dash)
       graph.set(top, [...graph.get(top) ?? [], split.slice(dash + 1)])
    }
-   graphs.set(withRare, graph)
+   if (graphs.size > 8)
+      graphs.clear()
+   graphs.set(size, graph)
    return graph
 }
 
 /**
- * Backtracking fill, row by row, of distinct syllables whose links all spell words.
+ * Backtracking fill, row by row, of distinct syllables whose links all spell words; yields every `SLICE` steps.
  */
-function search(graph: Map<string, string[]>, floors: number, next: () => number) {
+function* search(graph: Map<string, string[]>, floors: number, next: () => number): Generator<undefined, string[] | undefined> {
    const cells: string[] = []
    const used = new Set<string>()
    const total = cellCount(floors)
@@ -281,9 +359,11 @@ function search(graph: Map<string, string[]>, floors: number, next: () => number
       return shuffle(fitting, Math.floor(next() * 2 ** 32))
    }
 
-   function fill(index: number): boolean {
+   function* fill(index: number): Generator<undefined, boolean> {
       if (++steps > BUDGET)
          return false
+      if (steps % SLICE === 0)
+         yield
       if (index === total)
          return true
       const row = Math.floor((Math.sqrt(8 * index + 1) - 1) / 2)
@@ -291,14 +371,14 @@ function search(graph: Map<string, string[]>, floors: number, next: () => number
       for (const syllable of candidates(row, col)) {
          cells[index] = syllable
          used.add(syllable)
-         if (fill(index + 1))
+         if (yield* fill(index + 1))
             return true
          used.delete(syllable)
       }
       return false
    }
 
-   return fill(0) ? cells : undefined
+   return (yield* fill(0)) ? cells : undefined
 }
 
 /**
@@ -324,9 +404,13 @@ export interface Link {
    bottom: number
 }
 
-export interface GameState {
+export interface Puzzle {
    floors: number
    level: number
+   day?: string
+}
+
+export interface GameState extends Puzzle {
    solution: string[]
    tiles: Tile[]
    order: string[]

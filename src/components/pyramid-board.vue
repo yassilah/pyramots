@@ -9,11 +9,13 @@ interface Props {
    links: (Link & { linked: boolean })[]
    correct: boolean[]
    solved: boolean
+   flagged?: boolean[]
+   pending?: boolean
    draggingTileId?: string
    hovered?: number | 'pool'
 }
 
-const { state, links, correct, solved, draggingTileId, hovered } = defineProps<Props>()
+const { state, links, correct, solved, flagged, pending = false, draggingTileId, hovered } = defineProps<Props>()
 
 const emit = defineEmits<{
    grab: [event: PointerEvent, tileId: string, text: string]
@@ -54,12 +56,14 @@ const cells = computed(() => {
          return {
             index,
             row,
+            col,
             x: (col + (state.floors - 1 - row) / 2 + 0.5) * STEP,
             y: row * STEP,
             tileId,
             text: cellText(state, index),
             variant,
             selected: !solved && !draggingTileId && state.selected === index,
+            flagged: Boolean(flagged?.[index]),
          }
       })
    }).flat()
@@ -118,11 +122,23 @@ function flash(line: (typeof lines.value)[number]) {
 }
 
 /**
+ * Spoken description of a cell: its place, its syllable and whether it is in its spot.
+ */
+function describe(cell: (typeof cells.value)[number]) {
+   const place = `Palier ${cell.row + 1}, case ${cell.col + 1}`
+   if (!cell.text)
+      return `${place}, vide`
+   return `${place} : ${cell.text}${cell.variant === 'correct' ? ', bien placée' : ''}${cell.flagged ? ', mal placée' : ''}`
+}
+
+/**
  * Animation of a cell face: a cascade from the base once built, a bounce in place, a snap when dropped.
  */
 function animation(cell: (typeof cells.value)[number]) {
    if (solved)
       return { class: 'animate-win', delay: `${(state.floors - 1 - cell.row) * 120}ms` }
+   if (cell.flagged)
+      return { class: 'animate-shake', delay: '0ms' }
    if (cell.variant === 'correct')
       return { class: 'animate-correct', delay: '0ms' }
    return { class: 'animate-land', delay: '0ms' }
@@ -131,7 +147,9 @@ function animation(cell: (typeof cells.value)[number]) {
 
 <template>
    <section
-      class="relative mx-auto w-full max-w-(--board-max) [container-type:inline-size] xl:max-w-[calc(var(--board-max)*1.4)]"
+      class="relative mx-auto w-full max-w-(--board-max) transition-opacity [container-type:inline-size] xl:max-w-[calc(var(--board-max)*1.4)]"
+      :class="pending ? 'pointer-events-none animate-shimmer' : ''"
+      :aria-busy="pending"
       :style="{ '--board-max': `${state.floors * 104}px`, 'aspectRatio': `${board.width} / ${board.height}` }"
       aria-label="Pyramide"
    >
@@ -172,7 +190,10 @@ function animation(cell: (typeof cells.value)[number]) {
       <button
          v-for="cell in cells"
          :key="cell.index"
-         class="absolute touch-none transition-transform duration-150"
+         class="
+            absolute touch-none rounded-[18%] outline-none transition-transform duration-150
+            focus-visible:ring-3 focus-visible:ring-nile-500 focus-visible:ring-offset-2 focus-visible:ring-offset-sand-100
+         "
          :class="[
             hovered === cell.index ? 'scale-112' : '',
             cell.tileId && !solved ? 'cursor-grab active:cursor-grabbing' : '',
@@ -183,7 +204,8 @@ function animation(cell: (typeof cells.value)[number]) {
             height: `${(CELL.height / board.height) * 100}%`,
             fontSize,
          }"
-         :aria-label="cell.text ? `Retirer ${cell.text}` : 'Case vide'"
+         :aria-label="describe(cell)"
+         :aria-current="cell.selected || undefined"
          :data-drop="cell.index"
          :data-testid="`cell-${cell.index}`"
          @pointerdown="cell.tileId && !solved && emit('grab', $event, cell.tileId, cell.text)"
@@ -193,9 +215,13 @@ function animation(cell: (typeof cells.value)[number]) {
             v-if="cell.selected"
             class="pointer-events-none absolute -inset-1 animate-pulse rounded-[22%] ring-3 ring-clay-500"
          />
+         <span
+            v-if="cell.flagged"
+            class="pointer-events-none absolute -inset-1.5 rounded-[24%] border-2 border-dashed border-clay-500"
+         />
          <SyllableTile
             v-if="cell.text"
-            :key="`${cell.tileId}:${cell.variant}`"
+            :key="`${cell.tileId}:${cell.variant}:${cell.flagged}`"
             :text="cell.text"
             :variant="cell.variant"
             class="size-full"

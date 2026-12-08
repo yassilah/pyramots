@@ -27,6 +27,8 @@
    --animate-tick: tick 0.4s ease-out;
    --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
    --animate-twinkle: twinkle 3s ease-in-out infinite;
+   --animate-shake: shake 0.5s ease-in-out;
+   --animate-shimmer: shimmer 1.2s ease-in-out infinite;
 
    @keyframes land {
       0% { transform: scale(1.2); }
@@ -69,6 +71,15 @@
 
    @keyframes twinkle {
       50% { opacity: 0.25; }
+   }
+
+   @keyframes shake {
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+   }
+
+   @keyframes shimmer {
+      50% { opacity: 0.45; }
    }
 }
 
