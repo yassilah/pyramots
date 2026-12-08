@@ -5,9 +5,9 @@
    "packageManager": "pnpm@12.26.0",
    "scripts": {
       "dev": "vite",
-      "build": "vue-tsc --noEmit && vite build",
+      "build": "pnpm typecheck && vite build",
       "preview": "vite preview",
-      "typecheck": "vue-tsc --noEmit",
+      "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.sw.json",
       "lexicon": "node scripts/build-lexicon.ts",
       "test:unit": "vitest run"
    },

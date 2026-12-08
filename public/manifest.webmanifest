@@ -1,0 +1,18 @@
+{
+   "name": "Pyramots — le jeu de syllabes",
+   "short_name": "Pyramots",
+   "description": "Placez les syllabes pour que chaque lien de la pyramide forme un mot.",
+   "lang": "fr",
+   "start_url": "/pyramots/",
+   "scope": "/pyramots/",
+   "display": "standalone",
+   "orientation": "portrait",
+   "background_color": "#f6e8cc",
+   "theme_color": "#f6e8cc",
+   "icons": [
+      { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+      { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+      { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+      { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+   ]
+}
