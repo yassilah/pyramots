@@ -131,7 +131,7 @@ function animation(cell: (typeof cells.value)[number]) {
 
 <template>
    <section
-      class="relative mx-auto w-full max-w-(--board-max) [container-type:inline-size] lg:max-w-[calc(var(--board-max)*1.4)]"
+      class="relative mx-auto w-full max-w-(--board-max) [container-type:inline-size] xl:max-w-[calc(var(--board-max)*1.4)]"
       :style="{ '--board-max': `${state.floors * 104}px`, 'aspectRatio': `${board.width} / ${board.height}` }"
       aria-label="Pyramide"
    >

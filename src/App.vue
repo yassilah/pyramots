@@ -169,7 +169,7 @@ async function shareResult() {
          </svg>
       </div>
 
-      <main class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 lg:max-w-5xl lg:justify-center">
+      <main class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 lg:max-w-3xl lg:justify-center xl:max-w-7xl">
          <header class="flex flex-col items-center gap-3">
             <div class="flex w-full items-center justify-between">
                <span class="size-10" />
@@ -190,25 +190,7 @@ async function shareResult() {
                   ?
                </button>
             </div>
-            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-               <div
-                  class="flex rounded-full bg-sand-200/70 p-1 text-sm font-semibold backdrop-blur"
-                  role="radiogroup"
-                  aria-label="Nombre de paliers"
-               >
-                  <button
-                     v-for="value in FLOORS"
-                     :key="value"
-                     class="rounded-full px-3 py-1.5 transition"
-                     :class="floors === value ? 'bg-clay-500 text-white shadow-sm' : 'text-sand-700 hover:text-sand-900'"
-                     role="radio"
-                     :aria-checked="floors === value"
-                     :data-testid="`floors-${value}-btn`"
-                     @click="pickFloors(value)"
-                  >
-                     {{ value }} paliers
-                  </button>
-               </div>
+            <div class="flex flex-col items-center gap-2">
                <div class="flex items-center gap-1 text-sm text-sand-700">
                   <button
                      class="grid size-8 place-items-center rounded-full text-lg transition hover:bg-sand-200 disabled:opacity-30"
@@ -234,13 +216,31 @@ async function shareResult() {
                      ›
                   </button>
                </div>
+               <div
+                  class="flex rounded-full bg-sand-200/70 p-1 text-sm font-semibold backdrop-blur"
+                  role="radiogroup"
+                  aria-label="Nombre de paliers"
+               >
+                  <button
+                     v-for="value in FLOORS"
+                     :key="value"
+                     class="rounded-full px-3 py-1.5 transition"
+                     :class="floors === value ? 'bg-clay-500 text-white shadow-sm' : 'text-sand-700 hover:text-sand-900'"
+                     role="radio"
+                     :aria-checked="floors === value"
+                     :data-testid="`floors-${value}-btn`"
+                     @click="pickFloors(value)"
+                  >
+                     {{ value }} paliers
+                  </button>
+               </div>
             </div>
          </header>
 
-         <div class="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-center lg:gap-12">
+         <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,38rem)_minmax(0,1fr)] xl:items-center xl:gap-10">
             <PyramidBoard
                :key="`${state.floors}:${state.level}`"
-               class="animate-rise"
+               class="animate-rise xl:col-start-2"
                :state="state"
                :links="linkStates"
                :correct="correct"
@@ -253,7 +253,7 @@ async function shareResult() {
 
             <section
                v-if="!solved"
-               class="flex flex-col gap-3"
+               class="mx-auto flex w-full max-w-md flex-col gap-3 xl:col-start-3"
             >
                <div class="flex flex-col items-center gap-1.5">
                   <p class="text-xs text-sand-700">
@@ -319,7 +319,7 @@ async function shareResult() {
 
             <section
                v-else
-               class="flex animate-rise flex-col items-center gap-3 rounded-2xl bg-sand-50/80 p-5 text-center shadow-lg backdrop-blur [animation-delay:600ms]"
+               class="mx-auto flex w-full max-w-md animate-rise flex-col items-center gap-3 rounded-2xl xl:col-start-3 bg-sand-50/80 p-5 text-center shadow-lg backdrop-blur [animation-delay:600ms]"
                data-testid="victory"
             >
                <p class="font-display text-3xl font-bold text-nile-ink">
