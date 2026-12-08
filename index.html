@@ -11,8 +11,10 @@
       <meta name="apple-mobile-web-app-title" content="Pyramots">
       <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
       <meta name="description" content="Placez les syllabes pour que chaque lien de la pyramide forme un mot.">
-      <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6e8cc">
-      <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17142a">
+      <meta name="theme-color" content="#f6e8cc">
+      <script>
+         document.documentElement.classList.toggle('dark', (localStorage.getItem('pyramots:theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark')
+      </script>
       <title>Pyramots — le jeu de syllabes</title>
    </head>
    <body>

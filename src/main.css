@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
    --font-sans: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
    --font-display: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
@@ -70,20 +72,20 @@
    }
 }
 
-@media (prefers-color-scheme: dark) {
-   :root {
-      --color-sand-50: #322b4a;
-      --color-sand-100: #17142a;
-      --color-sand-200: #231e3a;
-      --color-sand-300: #4b4268;
-      --color-sand-700: #b9aed6;
-      --color-sand-900: #f6ecda;
-      --color-clay-ink: #f4a57c;
-      --color-gold-300: #f6d58a;
-      --color-nile-500: #2b9184;
-      --color-nile-600: #1d6a60;
-      --color-nile-ink: #8fe0d2;
-   }
+.dark {
+   color-scheme: dark;
+
+   --color-sand-50: #322b4a;
+   --color-sand-100: #17142a;
+   --color-sand-200: #231e3a;
+   --color-sand-300: #4b4268;
+   --color-sand-700: #b9aed6;
+   --color-sand-900: #f6ecda;
+   --color-clay-ink: #f4a57c;
+   --color-gold-300: #f6d58a;
+   --color-nile-500: #2b9184;
+   --color-nile-600: #1d6a60;
+   --color-nile-ink: #8fe0d2;
 }
 
 html {

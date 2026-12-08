@@ -4,6 +4,7 @@ import PyramidBoard from './components/pyramid-board.vue'
 import SyllableTile from './components/syllable-tile.vue'
 import { useDragDrop } from './composables/useDragDrop'
 import { useGame } from './composables/useGame'
+import { useTheme } from './composables/useTheme'
 import { FLOORS } from './game'
 
 /**
@@ -19,6 +20,8 @@ const STARS = Array.from({ length: 46 }, (_, index) => ({
 const { floors, state, pool, linkStates, correct, solved, words, share, place, drop, tapCell, hint, reshuffle, reset, goToLevel } = useGame()
 
 const { dragging, hovered, start, isDropClick } = useDragDrop(drop)
+
+const { dark, toggle } = useTheme()
 
 /**
  * Whether the rules overlay is open.
@@ -145,8 +148,6 @@ async function shareResult() {
             "
          />
          <div class="absolute -top-20 -left-16 size-56 rounded-full bg-gold-300/50 blur-3xl lg:size-96 dark:hidden" />
-         <div class="absolute top-5 left-5 size-9 rounded-full bg-gold-300/80 blur-[1px] lg:top-[9%] lg:left-[9%] lg:size-16 dark:hidden" />
-         <div class="absolute top-5 left-5 hidden size-9 rounded-full shadow-[inset_-8px_-3px_0_0_#f6ecda] lg:top-[9%] lg:left-[9%] lg:size-14 lg:shadow-[inset_-11px_-4px_0_0_#f6ecda] dark:block" />
          <span
             v-for="(star, index) in STARS"
             :key="index"
@@ -172,7 +173,25 @@ async function shareResult() {
       <main class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 lg:max-w-3xl lg:justify-center xl:max-w-7xl">
          <header class="flex flex-col items-center gap-3">
             <div class="flex w-full items-center justify-between">
-               <span class="size-10" />
+               <button
+                  class="group relative grid size-10 place-items-center rounded-full"
+                  :aria-label="dark ? 'Passer en mode clair' : 'Passer en mode sombre'"
+                  data-testid="theme-btn"
+                  @click="toggle"
+               >
+                  <span
+                     class="
+                        absolute size-8 rounded-full bg-gold-300 shadow-[0_0_18px_6px_color-mix(in_oklab,var(--color-gold-300)_70%,transparent)] transition duration-500
+                        group-hover:scale-110 dark:scale-50 dark:-rotate-90 dark:opacity-0
+                     "
+                  />
+                  <span
+                     class="
+                        absolute size-8 scale-50 rotate-90 rounded-full opacity-0 shadow-[inset_-8px_-3px_0_0_#f6ecda] transition duration-500
+                        group-hover:scale-110 dark:scale-100 dark:rotate-0 dark:opacity-100 dark:group-hover:scale-110
+                     "
+                  />
+               </button>
                <h1
                   class="
                      bg-linear-to-b from-gold-500 to-clay-ink bg-clip-text font-display text-3xl font-bold tracking-[0.22em] text-transparent
