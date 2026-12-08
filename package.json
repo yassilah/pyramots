@@ -9,12 +9,14 @@
       "preview": "vite preview",
       "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.sw.json",
       "lexicon": "node scripts/build-lexicon.ts",
-      "test:unit": "vitest run"
+      "test:unit": "vitest run",
+      "test:e2e": "playwright test"
    },
    "dependencies": {
       "vue": "3.5.47"
    },
    "devDependencies": {
+      "@playwright/test": "1.65.2",
       "@tailwindcss/vite": "4.3.5",
       "@types/node": "26.6.11",
       "@vitejs/plugin-vue": "6.1.1",
